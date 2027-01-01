@@ -33,9 +33,10 @@ int16_t Menu::getVisibleRows() {
 
 Menu::Menu(const String& title) {
     Preferences prefs;
-    prefs.begin("lilka", true);
-    setDensityPreset(prefs.getUChar("menu_density", MENU_DENSITY_STOCK));
-    prefs.end();
+    if (prefs.begin("keira", true)) {
+        setDensityPreset(prefs.getUChar("menu_density", MENU_DENSITY_STOCK));
+        prefs.end();
+    }
 
     this->title = title;
     this->scroll = 0;
