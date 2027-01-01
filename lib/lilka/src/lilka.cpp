@@ -9,7 +9,9 @@ void begin() {
     serial.begin();
     board.begin();
     multiboot.begin();
+#ifndef LILKA_NO_BUZZER
     buzzer.begin(); // Play notification sound
+#endif
     audio.begin();
     spi_begin();
     fileutils.begin();

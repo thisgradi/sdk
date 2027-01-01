@@ -39,10 +39,32 @@ Controller::Controller() : state{}, semaphore(xSemaphoreCreateRecursiveMutex()) 
     clearHandlers();
 }
 
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+void Controller::scanMatrix(bool* pressed) {
+    for (int row = 0; row < 4; row++) {
+        digitalWrite(matrixRows[row], LOW);
+        for (int col = 0; col < 4; col++) {
+            bool colLow = digitalRead(matrixCols[col]) == LOW;
+            for (int button = 0; button < Button::ANY; button++) {
+                if (matrixMapping[button][0] == col && matrixMapping[button][1] == row) {
+                    bool activeLow = matrixMapping[button][2] != 0;
+                    pressed[button] = activeLow ? colLow : !colLow;
+                }
+            }
+        }
+        digitalWrite(matrixRows[row], HIGH);
+    }
+}
+#endif
+
 void Controller::inputTask() {
     while (1) {
         {
             AcquireController acquire(semaphore);
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+            bool matrixPressed[Button::COUNT] = {};
+            scanMatrix(matrixPressed);
+#endif
             for (int i = 0; i < Button::COUNT; i++) {
                 if (i == Button::ANY) {
                     // Skip "any" key since its state is computed from other keys
@@ -50,15 +72,19 @@ void Controller::inputTask() {
                 }
                 _StateButtons& buttons = *reinterpret_cast<_StateButtons*>(&state);
                 ButtonState* buttonState = &buttons[i];
-                if (pins[i] < 0) {
+                if (millis() - buttonState->time < LILKA_DEBOUNCE_TIME) {
                     continue;
                 }
-                if (millis() - buttonState->time < LILKA_DEBOUNCE_TIME) {
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+                bool pressed = matrixPressed[i];
+#else
+                if (pins[i] < 0) {
                     continue;
                 }
 
                 // Is the button being held down?
                 bool pressed = !digitalRead(pins[i]);
+#endif
                 // Should the button repeat right now?
                 bool shouldRepeat = buttonState->nextRepeatTime && millis() >= buttonState->nextRepeatTime;
 
@@ -128,12 +154,22 @@ void Controller::begin() {
     gpio_reset_pin(GPIO_NUM_21);
 #endif
 
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+    for (int row = 0; row < 4; row++) {
+        pinMode(matrixRows[row], OUTPUT);
+        digitalWrite(matrixRows[row], HIGH);
+    }
+    for (int col = 0; col < 4; col++) {
+        pinMode(matrixCols[col], INPUT_PULLUP);
+    }
+#else
     for (int i = 0; i < Button::COUNT; i++) {
         if (pins[i] < 0) {
             continue;
         }
         pinMode(pins[i], INPUT_PULLUP);
     }
+#endif
 
     // Create RTOS task for handling button presses
     xTaskCreate([](void* arg) { static_cast<Controller*>(arg)->inputTask(); }, "input", 2048, this, 1, NULL);

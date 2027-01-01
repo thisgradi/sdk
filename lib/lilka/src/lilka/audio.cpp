@@ -20,14 +20,20 @@ void welcomePlay(void* arg) {
     vTaskDelay(400 / portTICK_PERIOD_MS);
 
     int16_t buf;
-    I2S.begin(I2S_PHILIPS_MODE, 22050, 16);
+    if (!I2S.begin(I2S_PHILIPS_MODE, 22050, 16)) {
+        serial.err("failed to initialize I2S");
+        vTaskDelete(NULL);
+        return;
+    }
     for (int i = 0; i < ping_raw_size / 2; i++) {
         memcpy(&buf, &ping[i], 2);
         lilka::audio.adjustVolume(&buf, 2, 16, volumeLevel);
 
-        I2S.write(buf >> 2);
-        I2S.write(buf >> 2);
+        I2S.write_blocking(&buf, 2);
+        I2S.write_blocking(&buf, 2);
     }
+    I2S.flush();
+    vTaskDelay(50 / portTICK_PERIOD_MS);
     I2S.end();
 
     vTaskDelete(NULL);
@@ -51,6 +57,11 @@ void Audio::playStartupSound() {
 }
 
 void Audio::initPins() {
+#ifdef LILKA_PCM5102A_XSMT
+    pinMode(LILKA_PCM5102A_XSMT, OUTPUT);
+    digitalWrite(LILKA_PCM5102A_XSMT, HIGH);
+#endif
+
     // Set up I2S pins globally
     constexpr uint8_t pinCount = 3;
     uint8_t pins[pinCount] = {LILKA_I2S_BCLK, LILKA_I2S_LRCK, LILKA_I2S_DOUT};

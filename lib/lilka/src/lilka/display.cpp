@@ -24,11 +24,26 @@ Arduino_HWSPI displayBus(
 #endif
 
 Display::Display() :
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+    Arduino_ST7796(
+        &displayBus,
+        LILKA_DISPLAY_RST,
+        LILKA_DISPLAY_ROTATION, // 3
+        true,
+        LILKA_DISPLAY_WIDTH,  // 320 (unrotated portrait width)
+        LILKA_DISPLAY_HEIGHT, // 480 (unrotated portrait height)
+        0,                    // col_offset1
+        0,                    // row_offset1
+        0,                    // col_offset2
+        0                     // row_offset2
+    ),
+#else
     Arduino_ST7789(
         // &displayBus, LILKA_DISPLAY_RST, LILKA_DISPLAY_ROTATION, true, LILKA_DISPLAY_WIDTH, LILKA_DISPLAY_HEIGHT, 0, 20
         &displayBus, LILKA_DISPLAY_RST, LILKA_DISPLAY_ROTATION, true, LILKA_DISPLAY_WIDTH, LILKA_DISPLAY_HEIGHT, 0, 20,
         0, 20
     ),
+#endif
     splash(default_splash),
     rleLength(default_splash_length) {
     // Apply rotation immediately.
@@ -48,7 +63,7 @@ void Display::begin() {
     if (displayMode > SPI_MODE3) displayMode = LILKA_DISPLAY_SPI_MODE;
 
     serial.log("initializing display at %d Hz, SPI mode %d", displayFrequency, displayMode);
-    // Arduino_ST7789::begin() forces SPI_MODE3, so call Arduino_TFT::begin() with our own data mode
+    // The display drivers force SPI_MODE3, so call Arduino_TFT::begin() with our own data mode.
     _override_datamode = displayMode;
     Arduino_TFT::begin(displayFrequency);
     setFont(FONT_10x20);
@@ -233,7 +248,7 @@ void Display::draw16bitRGBBitmapWithTranColor(
     int16_t x, int16_t y, const uint16_t bitmap[], uint16_t transparent_color, int16_t w, int16_t h
 ) {
     // Цей cast безпечний, оскільки Arduino_GFX.draw16bitRGBBitmapWithTranColor не змінює bitmap.
-    Arduino_ST7789::draw16bitRGBBitmapWithTranColor(x, y, const_cast<uint16_t*>(bitmap), transparent_color, w, h);
+    LILKA_DISPLAY_BASE::draw16bitRGBBitmapWithTranColor(x, y, const_cast<uint16_t*>(bitmap), transparent_color, w, h);
 }
 
 uint8_t* Display::getFont() {
@@ -504,7 +519,7 @@ Transform Transform::inverse() {
     return t;
 }
 
-inline int_vector_t Transform::transform(int_vector_t v) {
+int_vector_t Transform::transform(int_vector_t v) {
     // Apply this transform to a vector
     return int_vector_t{
         static_cast<int32_t>(matrix[0][0] * v.x + matrix[0][1] * v.y),

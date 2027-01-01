@@ -56,6 +56,61 @@
 
 #    define LILKA_SDCARD_CS        -1
 
+#elif LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+
+// Lilka Vertical (S3)
+
+// Кнопки
+// Кнопки з'єднані в матрицю COL -> button -> diode -> ROW.
+#    define LILKA_MATRIX_ROW1            10
+#    define LILKA_MATRIX_ROW2            40
+#    define LILKA_MATRIX_ROW3            41
+#    define LILKA_MATRIX_ROW4            5
+#    define LILKA_MATRIX_COL1            38
+#    define LILKA_MATRIX_COL2            39
+#    define LILKA_MATRIX_COL3            4
+#    define LILKA_MATRIX_COL4            6
+// Сон
+#    define LILKA_SLEEP                  46
+// SPI
+#    define LILKA_SPI_SCK                18
+#    define LILKA_SPI_MOSI               17
+#    define LILKA_SPI_MISO               8
+// Дисплей
+#    define LILKA_DISPLAY_DC             15
+#    define LILKA_DISPLAY_CS             7
+#    define LILKA_DISPLAY_RST            -1
+//TEST
+#    define LILKA_DISPLAY_ROTATION       3
+#    define LILKA_DISPLAY_WIDTH          320
+#    define LILKA_DISPLAY_HEIGHT         480
+//!TEST
+// uSD-карта
+#    define LILKA_SDCARD_CS              16
+// Рівень батареї
+#    define LILKA_BATTERY_ADC            3
+#    define LILKA_BATTERY_ADC_FUNC(name) adc1_##name
+#    define LILKA_BATTERY_ADC_CHANNEL    ADC1_CHANNEL_2
+// PCM5102A
+#    define LILKA_PCM5102A_XSMT          9
+// I2S
+#    define LILKA_I2S_BCLK               42
+#    define LILKA_I2S_DOUT               2
+#    define LILKA_I2S_LRCK               1
+// Роз'єм розширення
+#    define LILKA_P3                     48
+#    define LILKA_P4                     47
+#    define LILKA_P5                     21
+#    define LILKA_P6                     14
+#    define LILKA_P7                     13
+#    define LILKA_P8                     12
+// Контакти 3 і 4 роз'єму розширення (U0RXD / U0TXD)
+#    define LILKA_EXT_RX                 44
+#    define LILKA_EXT_TX                 43
+// Вертикальна платформа не має бузера.
+#    define LILKA_NO_BUZZER
+const uint8_t LILKA_EXT_PINS[] = {LILKA_P3, LILKA_P4, LILKA_P5, LILKA_P6, LILKA_P7, LILKA_P8};
+
 #elif LILKA_VERSION == 2
 
 // Lilka v2 (S3)

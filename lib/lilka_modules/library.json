@@ -7,9 +7,6 @@
         "type": "git",
         "url": "https://github.com/lilka-dev/sdk.git"
     },
-    "dependencies": {
-        "lilka/Lilka": "*"
-    },
     "homepage": "https://github.com/lilka-dev/sdk",
     "frameworks": "arduino",
     "platforms": "espressif32",

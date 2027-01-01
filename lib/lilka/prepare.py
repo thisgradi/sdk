@@ -15,7 +15,7 @@ from itertools import chain
 
 Import("env")
 
-keep = ["Arduino_ESP32SPI", "Arduino_ST7789", "Arduino_HWSPI"]
+keep = ["Arduino_ESP32SPI", "Arduino_ST7789", "Arduino_ST7796", "Arduino_HWSPI"]
 
 try:
     lib_dir = Path(os.path.join(env.get("PROJECT_LIBDEPS_DIR"), env.get("PIOENV")))
@@ -23,7 +23,7 @@ try:
         modified_count = 0
         deleted_count = 0
         if lib.name == "GFX Library for Arduino":
-            # Remote all files in the GFX library that are not used by the ST7789 display and ESP32 SPI interface
+            # Remove all files in the GFX library that are not used by the supported displays and ESP32 SPI interface
 
             # Delete all files in the databus folder that don't match the pattern "Arduino_ESP32SPI.(c|h)"
             databus_dir = lib / "src" / "databus"

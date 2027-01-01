@@ -20,6 +20,9 @@ typedef enum {
     D,
     SELECT,
     START,
+    MENU,
+    L_TRIGGER,
+    R_TRIGGER,
     ANY,
     COUNT,
 } Button;
@@ -52,6 +55,9 @@ typedef struct {
     ButtonState d;
     ButtonState select;
     ButtonState start;
+    ButtonState menu;
+    ButtonState l_trigger;
+    ButtonState r_trigger;
     /// Спеціальний стан, який містить стани "будь-якої" кнопки.
     ButtonState any;
 } State;
@@ -119,7 +125,41 @@ private:
     // Input task FreeRTOS semaphore
     SemaphoreHandle_t semaphore;
     void inputTask();
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+    void scanMatrix(bool* pressed);
+#endif
     State state;
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+    int8_t matrixRows[4] = {
+        LILKA_MATRIX_ROW1,
+        LILKA_MATRIX_ROW2,
+        LILKA_MATRIX_ROW3,
+        LILKA_MATRIX_ROW4,
+    };
+    int8_t matrixCols[4] = {
+        LILKA_MATRIX_COL1,
+        LILKA_MATRIX_COL2,
+        LILKA_MATRIX_COL3,
+        LILKA_MATRIX_COL4,
+    };
+    // The third value is the switch polarity: 1 for active-low, 0 for normally closed.
+    int8_t matrixMapping[Button::COUNT][3] = {
+        {0, 1, 1}, // UP: COL1 ROW3
+        {0, 3, 1}, // DOWN: COL2 ROW3
+        {0, 2, 1}, // LEFT: COL1 ROW4
+        {1, 2, 1}, // RIGHT: COL1 ROW2
+        {3, 2, 1}, // A: COL4 ROW3
+        {3, 3, 1}, // B: COL4 ROW4
+        {3, 1, 1}, // C: X, COL4 ROW2
+        {2, 2, 1}, // D: Y, COL3 ROW3
+        {1, 3, 1}, // SELECT: COL2 ROW4
+        {2, 3, 1}, // START: COL3 ROW4
+        {2, 0, 1}, // MENU: COL3 ROW1
+        {0, 0, 0}, // L_TRIGGER: COL1 ROW1
+        {3, 0, 0}, // R_TRIGGER: COL4 ROW1
+        {-1, -1, -1}, // ANY
+    };
+#else
     int8_t pins[Button::COUNT] = {
         LILKA_GPIO_UP,
         LILKA_GPIO_DOWN,
@@ -132,7 +172,11 @@ private:
         LILKA_GPIO_SELECT,
         LILKA_GPIO_START,
         -1,
+        -1,
+        -1,
+        -1,
     };
+#endif
     void (*handlers[Button::COUNT])(bool);
     void (*globalHandler)(Button, bool);
     int8_t _seq[10] = {UP, UP, DOWN, DOWN, LEFT, RIGHT, LEFT, RIGHT, B, A};

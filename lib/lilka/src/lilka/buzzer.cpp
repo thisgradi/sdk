@@ -16,48 +16,63 @@ Buzzer::Buzzer() :
 }
 
 void Buzzer::begin() {
-    // TODO: Use ledc?
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
     return;
 #else
+    // TODO: Use ledc?
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+    return;
+#    else
     _stop();
     pinMode(LILKA_BUZZER, OUTPUT);
-#    ifndef LILKA_NO_BUZZER_HELLO
+#        ifndef LILKA_NO_BUZZER_HELLO
     const Tone helloTune[] = {{NOTE_C3, 8}, {NOTE_C4, 8}, {NOTE_C5, 8}, {NOTE_C7, 4}, {0, 8}, {NOTE_C6, 4}};
     if (getStartupBuzzerEnabled()) playMelody(helloTune, sizeof(helloTune) / sizeof(Tone), 160);
+#        endif
 #    endif
 #endif
 }
 
 void Buzzer::play(uint16_t frequency) {
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
     return;
 #else
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+    return;
+#    else
     xSemaphoreTake(buzzerMutex, portMAX_DELAY);
     _stop();
     tone(LILKA_BUZZER, frequency);
     xSemaphoreGive(buzzerMutex);
+#    endif
 #endif
 }
 
 void Buzzer::play(uint16_t frequency, uint32_t duration) {
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
     return;
 #else
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+    return;
+#    else
     xSemaphoreTake(buzzerMutex, portMAX_DELAY);
     _stop();
     tone(LILKA_BUZZER, frequency, duration);
     xSemaphoreGive(buzzerMutex);
+#    endif
 #endif
 }
 
 void Buzzer::playMelody(const Tone* melody, uint32_t length, uint32_t tempo) {
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
+    return;
 #else
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+#    else
     xSemaphoreTake(buzzerMutex, portMAX_DELAY);
     _stop();
     currentMelody = static_cast<Tone*>(realloc(currentMelody, length * sizeof(Tone)));
@@ -71,14 +86,18 @@ void Buzzer::playMelody(const Tone* melody, uint32_t length, uint32_t tempo) {
         serial.err("Failed to create melody task (not enough memory?)");
     }
     xSemaphoreGive(buzzerMutex);
+#    endif
 #endif
 }
 
 void Buzzer::melodyTask(void* arg) {
-    Buzzer* buzzer = static_cast<Buzzer*>(arg);
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
+    return;
 #else
+    Buzzer* buzzer = static_cast<Buzzer*>(arg);
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+#    else
     // Serial.println("Melody task started");
     for (uint32_t i = 0; i < buzzer->currentMelodyLength; i++) {
         // Serial.println("Playing note " + String(i) + " with frequency " + String(buzzer->currentMelody[i].frequency));
@@ -99,31 +118,39 @@ void Buzzer::melodyTask(void* arg) {
         xSemaphoreGive(buzzer->buzzerMutex);
         vTaskDelay(duration / portTICK_PERIOD_MS);
     }
-#endif
+#    endif
     xSemaphoreTake(buzzer->buzzerMutex, portMAX_DELAY);
-#if LILKA_VERSION >= 2
+#    if LILKA_VERSION >= 2
     noTone(LILKA_BUZZER);
-#endif
+#    endif
     // Release the mutex & delete task.
     buzzer->melodyTaskHandle = NULL;
     xSemaphoreGive(buzzer->buzzerMutex);
     vTaskDelete(NULL);
+#endif
 }
 
 void Buzzer::stop() {
-#if LILKA_VERSION < 2
-    serial.err("Buzzer is not supported on this board");
+#ifdef LILKA_NO_BUZZER
+    return;
 #else
+#    if LILKA_VERSION < 2
+    serial.err("Buzzer is not supported on this board");
+#    else
     xSemaphoreTake(buzzerMutex, portMAX_DELAY);
     _stop();
     xSemaphoreGive(buzzerMutex);
+#    endif
 #endif
 }
 
 void Buzzer::_stop() {
-#if LILKA_VERSION >= 2
+#ifdef LILKA_NO_BUZZER
+    return;
+#else
+#    if LILKA_VERSION >= 2
     noTone(LILKA_BUZZER);
-#endif
+#    endif
     TaskHandle_t handle = melodyTaskHandle;
     if (handle != NULL) {
         melodyTaskHandle = NULL;
@@ -131,9 +158,13 @@ void Buzzer::_stop() {
         // so we postpone the deletion of the task till the end of the function to avoid a deadlock
         vTaskDelete(handle);
     }
+#endif
 }
 
 void Buzzer::playDoom() {
+#ifdef LILKA_NO_BUZZER
+    return;
+#else
     const Tone doom_e1m1[] = {
         {NOTE_E2, 8},    {NOTE_E2, 8},    {NOTE_E3, 8},   {NOTE_E2, 8},    {NOTE_E2, 8},    {NOTE_D3, 8},
         {NOTE_E2, 8},    {NOTE_E2, 8},    {NOTE_C3, 8},   {NOTE_E2, 8},    {NOTE_E2, 8},    {NOTE_AS2, 8},
@@ -253,6 +284,7 @@ void Buzzer::playDoom() {
     playMelody(
         doom_e1m1, sizeof(doom_e1m1) / sizeof(doom_e1m1[0]), 60
     ); // TODO - Should be 160... But note durations seem to be off
+#endif
 }
 
 bool Buzzer::getStartupBuzzerEnabled() {

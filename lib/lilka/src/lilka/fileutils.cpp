@@ -29,6 +29,11 @@ void FileUtils::initSPIFFS() {
 }
 
 bool FileUtils::initSD() {
+#ifdef LILKA_SDCARD_CD
+    // R20 is DNP, so the board has no external pull-up for SD_CD.
+    pinMode(LILKA_SDCARD_CD, INPUT);
+#endif
+
     // Read sd frequency from NVS
     Preferences prefs;
 
@@ -44,6 +49,16 @@ bool FileUtils::initSD() {
 
     // check if LILKA_SDROOT pathable, if not perform init
     serial.log("initializing SD card at %d Hz", sdFrequency);
+
+#ifdef LILKA_SDCARD_CD
+    bool cardDetect = digitalRead(LILKA_SDCARD_CD);
+    serial.log("SD_CD: %d", cardDetect);
+    if (!cardDetect) {
+        serial.log("SD card not inserted");
+        xSemaphoreGive(sdMutex);
+        return false;
+    }
+#endif
 
 #if LILKA_SDCARD_CS < 0
     serial.err("SD init failed: no CS pin");
@@ -196,12 +211,17 @@ const PathInfo FileUtils::getLocalPathInfo(const String& cannonicalPath) {
 }
 
 bool FileUtils::isSDAvailable() {
+#ifdef LILKA_SDCARD_CD
+    if (digitalRead(LILKA_SDCARD_CD) == LOW) {
+        return false;
+    }
+#endif
+
     // init could be run any count of times
     // cuz SD.begin() anyway checks if
     // sd allready mounted, btw it will not answer on a
     // card presence question
-    // for this purpose we need to digitalRead CardDetect pin which we
-    // do not have.
+    // When available, the CardDetect pin is checked above.
     // File Open\Close from sd card will try to use spi
     // which is really bad for display, so this is it
     sdcard_type_t sdType = sdfs->cardType();

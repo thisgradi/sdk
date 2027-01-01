@@ -6,12 +6,19 @@
 #include <Arduino_GFX_Library.h>
 #include <U8g2lib.h>
 
+#if LILKA_VERSION == 2 && defined(LILKA_VARIANT) && LILKA_VARIANT == VERTICAL
+#    include <display/Arduino_ST7796.h>
+#    define LILKA_DISPLAY_BASE Arduino_ST7796
+#else
+#    define LILKA_DISPLAY_BASE Arduino_ST7789
+#endif
+
 #ifdef LILKA_BREADBOARD
 #    define LILKA_DISPLAY_FREQUENCY 40000000
 #else
 #    define LILKA_DISPLAY_FREQUENCY 80000000
 #endif
-// ST7789 потребує SPI_MODE3 на ESP32 (див. Arduino_ST7789::begin)
+// ST7789/ST7796 потребують SPI_MODE3 на ESP32.
 #define LILKA_DISPLAY_SPI_MODE SPI_MODE3
 
 namespace lilka {
@@ -247,7 +254,7 @@ public:
 ///    lilka::display.print("Привіт, Лілка!");
 /// }
 /// @endcode
-class Display : public Arduino_ST7789, public GFX<Display> {
+class Display : public LILKA_DISPLAY_BASE, public GFX<Display> {
 public:
     Display();
     /// Почати роботу з дисплеєм.
@@ -269,7 +276,7 @@ public:
     /// @note Якщо викликати цей метод, то вітальний екран буде відображатись навіть якщо `LILKA_NO_SPLASH` встановлено в `true`.
     ///
     /// Його потрібно викликати перед викликом `lilka::begin()` або не викликати взагалі.
-    /// @param splash Масив 16-бітних кольорів (5-6-5) з розміром 280*240 (або масив байтів, закодованих алгоритмом RLE, з довжиною rleLength).
+    /// @param splash Масив 16-бітних кольорів (5-6-5) з розміром дисплея (або масив байтів, закодованих алгоритмом RLE, з довжиною rleLength).
     /// @param rleLength Якщо використовується RLE-кодування, цей аргумент вказує довжину масиву splash. Зображення повинне бути згенероване за допомогою утиліти `sdk/tools/image2code` з прапорцем `--rle`.
     void setSplash(const void* splash, uint32_t rleLength = 0);
     /// Перетворити HSV колір в 16-бітний формат.
