@@ -12,7 +12,7 @@ static int16_t getDensityVisibleRows(uint8_t preset) {
         case MENU_DENSITY_MEDIUM:
             return 10;
         case MENU_DENSITY_LARGE:
-            return 11;
+            return 10;
         case MENU_DENSITY_STOCK:
         default:
             return 5;
