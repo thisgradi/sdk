@@ -1,12 +1,42 @@
 #include "ui.h"
+#include <Preferences.h>
 
 namespace lilka {
 
-#define MENU_HEIGHT 5
-
 #define MIN(a, b)   ((a) < (b) ? (a) : (b))
 
+static uint8_t densityPreset = MENU_DENSITY_STOCK;
+
+static int16_t getDensityVisibleRows(uint8_t preset) {
+    switch (preset) {
+        case MENU_DENSITY_MEDIUM:
+            return 10;
+        case MENU_DENSITY_LARGE:
+            return 11;
+        case MENU_DENSITY_STOCK:
+        default:
+            return 5;
+    }
+}
+
+void Menu::setDensityPreset(uint8_t preset) {
+    densityPreset = preset > MENU_DENSITY_LARGE ? MENU_DENSITY_STOCK : preset;
+}
+
+uint8_t Menu::getDensityPreset() {
+    return densityPreset;
+}
+
+int16_t Menu::getVisibleRows() {
+    return getDensityVisibleRows(densityPreset);
+}
+
 Menu::Menu(const String& title) {
+    Preferences prefs;
+    prefs.begin("lilka", true);
+    setDensityPreset(prefs.getUChar("menu_density", MENU_DENSITY_STOCK));
+    prefs.end();
+
     this->title = title;
     this->scroll = 0;
     this->setCursor(0);
@@ -52,6 +82,9 @@ void Menu::setCursor(int16_t cursor) {
 void Menu::update() {
     State state = controller.getState();
     auto cursorLastPos = cursor;
+    const int16_t visibleRows = getVisibleRows();
+    const int16_t maxScroll = items.size() > visibleRows ? items.size() - visibleRows : 0;
+    if (scroll > maxScroll) scroll = maxScroll;
     if (state.up.justPressed) {
         // Move cursor up
         if (cursor == 0) {
@@ -68,18 +101,19 @@ void Menu::update() {
     } else if (state.left.justPressed) {
         // Scroll PageUp
         if (cursor == 0) cursor = items.size() - 1;
-        else cursor = (cursor - MENU_HEIGHT) <= 0 ? cursor = 0 : (cursor - MENU_HEIGHT);
+        else cursor = (cursor - visibleRows) <= 0 ? cursor = 0 : (cursor - visibleRows);
 
     } else if (state.right.justPressed) {
         // Scroll PageDown
         if (cursor == items.size() - 1) cursor = 0;
-        else cursor = (cursor + MENU_HEIGHT) >= items.size() - 1 ? items.size() - 1 : (cursor + MENU_HEIGHT);
+        else cursor =
+            (cursor + visibleRows) >= items.size() - 1 ? items.size() - 1 : (cursor + visibleRows);
     }
     if (cursorLastPos != cursor) lastCursorMove = millis();
     if (cursor < scroll) {
         scroll = cursor;
-    } else if (cursor > scroll + MENU_HEIGHT - 1) {
-        scroll = cursor - MENU_HEIGHT + 1;
+    } else if (cursor > scroll + visibleRows - 1) {
+        scroll = cursor - visibleRows + 1;
     }
 
     for (Button activationButton : activationButtons) {
@@ -130,11 +164,17 @@ void Menu::draw(Arduino_GFX* canvas) {
     constexpr int16_t scrollbarLeftPadding = 4;
     constexpr int16_t postfixLeftPadding = 4;
     constexpr int16_t iconWidth = 32;
-    constexpr int16_t titleTextHeight = 40;
-    constexpr int16_t itemsY = 80;
+    const bool largeDensity = densityPreset == MENU_DENSITY_LARGE;
+    const int16_t titleTextHeight = largeDensity ? 24 : 40;
+    const int16_t itemsY = largeDensity ? 56 : 80;
+    const int16_t titleCursorY = largeDensity ? 20 : 40;
+    const uint8_t titleScale = largeDensity ? 1 : 2;
     constexpr int16_t itemHeight = menu_icon_height;
+    const int16_t visibleRows = getVisibleRows();
     uint16_t menu_size = items.size();
-    const bool needsScrollbar = menu_size > MENU_HEIGHT;
+    const bool needsScrollbar = menu_size > visibleRows;
+    const int16_t maxScroll = menu_size > visibleRows ? menu_size - visibleRows : 0;
+    if (scroll > maxScroll) scroll = maxScroll;
 
     canvas->fillScreen(bgColor);
     int8_t angleShift = sin(millis() / 1000.0) * 16;
@@ -151,14 +191,14 @@ void Menu::draw(Arduino_GFX* canvas) {
         lilka::colors::Yellow
     );
 
-    const uint16_t titleWidth = getTextWidth(FONT_6x13, title.c_str()) * 2;
+    const uint16_t titleWidth = getTextWidth(FONT_6x13, title.c_str()) * titleScale;
     const uint16_t titleWidthAvailable = canvas->width() - 64;
     if (titleWidth > titleWidthAvailable) {
         // Marquee
         Canvas marquee(titleWidthAvailable, titleTextHeight + 8);
         marquee.fillScreen(bgColor);
         marquee.setFont(FONT_6x13);
-        marquee.setTextSize(2);
+        marquee.setTextSize(titleScale);
         marquee.setCursor(
             calculateMarqueeShift(millis() - firstRender, titleWidth - titleWidthAvailable, 50), titleTextHeight
         );
@@ -170,8 +210,8 @@ void Menu::draw(Arduino_GFX* canvas) {
     } else {
         // Text fits
         canvas->setFont(FONT_6x13);
-        canvas->setTextSize(2);
-        canvas->setCursor(32, 40);
+        canvas->setTextSize(titleScale);
+        canvas->setCursor(32, titleCursorY);
         canvas->setTextColor(this->color);
         canvas->setTextBound(32, 8, titleWidthAvailable, titleTextHeight);
         canvas->println(title);
@@ -185,7 +225,7 @@ void Menu::draw(Arduino_GFX* canvas) {
         lilka::colors::Orange_red
     );
 
-    for (int i = scroll; i < MIN(scroll + MENU_HEIGHT, menu_size); i++) {
+    for (int i = scroll; i < MIN(scroll + visibleRows, menu_size); i++) {
         int16_t screenI = i - scroll;
         const menu_icon_t* icon = items[i].icon;
         canvas->setTextBound(0, itemsY + screenI * itemHeight - 20, canvas->width(), itemHeight);
@@ -275,11 +315,11 @@ void Menu::draw(Arduino_GFX* canvas) {
     // Draw scrollbar
     if (needsScrollbar) {
         int top = itemsY - 20;
-        int height = MENU_HEIGHT * itemHeight;
+        int height = visibleRows * itemHeight;
         canvas->fillRect(canvas->width() - 5, top, 2, height, this->color);
         canvas->fillRect(canvas->width() - 8, top, 8, 2, this->color);
         canvas->fillRect(canvas->width() - 8, top + height - 2, 8, 2, this->color);
-        int barHeight = height * MENU_HEIGHT / menu_size;
+        int barHeight = height * visibleRows / menu_size;
         int barTop = top + scroll * height / menu_size;
         canvas->fillRect(canvas->width() - 8, barTop, 8, barHeight, this->color);
     }

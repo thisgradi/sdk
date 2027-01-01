@@ -22,6 +22,12 @@ typedef void (*PMenuItemCallback)(void*);
 // Helper to cast any data to be passed inside Lilka Menu Callback
 #define LILKA_MENU_CLBK_DATA_CAST(CLBK_DATA) reinterpret_cast<void*>(CLBK_DATA)
 
+enum MenuDensityPreset : uint8_t {
+    MENU_DENSITY_STOCK = 0,
+    MENU_DENSITY_MEDIUM = 1,
+    MENU_DENSITY_LARGE = 2,
+};
+
 typedef struct {
     String title;
     const menu_icon_t* icon;
@@ -60,6 +66,9 @@ typedef struct {
 /// @endcode
 class Menu {
 public:
+    static void setDensityPreset(uint8_t preset);
+    static uint8_t getDensityPreset();
+
     /// Конструктор класу.
     ///
     /// @param title Заголовок меню.
@@ -157,6 +166,8 @@ public:
     Button getButton();
 
 private:
+    static int16_t getVisibleRows();
+
     uint16_t color = lilka::colors::White;
     uint16_t bgColor = lilka::colors::Black;
     int16_t cursor;
